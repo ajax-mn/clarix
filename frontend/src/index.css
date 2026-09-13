@@ -1,0 +1,137 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  body {
+    margin: 0;
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    background-color: #0c0d10;
+    color: #f4f4f5;
+  }
+}
+
+/* Custom Sleek Scrollbar */
+::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #27272a;
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #3f3f46;
+}
+
+/* Glass & Card Glow Effects */
+.glass-panel {
+  background: rgba(24, 25, 32, 0.75);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.glass-card {
+  background: linear-gradient(135deg, rgba(28, 30, 39, 0.8) 0%, rgba(20, 21, 28, 0.8) 100%);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.glow-subtle {
+  box-shadow: 0 0 30px -10px rgba(99, 102, 241, 0.15);
+}
+
+.glow-accent {
+  box-shadow: 0 0 30px -10px rgba(217, 119, 87, 0.2);
+}
+
+/* Claude Markdown typography refinements */
+.claude-prose {
+  color: #e4e4e7;
+  line-height: 1.7;
+  font-size: 0.9375rem;
+}
+
+.claude-prose h1,
+.claude-prose h2,
+.claude-prose h3,
+.claude-prose h4 {
+  color: #fafafa;
+  font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
+  font-weight: 600;
+  margin-top: 1.4em;
+  margin-bottom: 0.6em;
+  letter-spacing: -0.015em;
+}
+
+.claude-prose h1 { font-size: 1.35rem; }
+.claude-prose h2 { font-size: 1.2rem; }
+.claude-prose h3 { font-size: 1.05rem; }
+
+.claude-prose p {
+  margin-bottom: 0.85em;
+}
+
+.claude-prose p:last-child {
+  margin-bottom: 0;
+}
+
+.claude-prose ul {
+  list-style-type: disc;
+  padding-left: 1.35em;
+  margin-bottom: 0.85em;
+}
+
+.claude-prose ol {
+  list-style-type: decimal;
+  padding-left: 1.35em;
+  margin-bottom: 0.85em;
+}
+
+.claude-prose li {
+  margin-bottom: 0.35em;
+}
+
+.claude-prose strong {
+  color: #ffffff;
+  font-weight: 600;
+}
+
+.claude-prose blockquote {
+  border-left: 3px solid #d97757;
+  background: rgba(217, 119, 87, 0.08);
+  padding: 0.75rem 1rem;
+  border-radius: 0 0.5rem 0.5rem 0;
+  margin: 1rem 0;
+  color: #f4f4f5;
+}
+
+.claude-prose code:not(pre code) {
+  font-family: 'JetBrains Mono', monospace;
+  background: #22242c;
+  color: #fca5a5;
+  padding: 0.15em 0.4em;
+  border-radius: 0.35rem;
+  font-size: 0.85em;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+/* Animations */
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.animate-fade-in {
+  animation: fadeIn 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}

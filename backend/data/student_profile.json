@@ -1,0 +1,30 @@
+{
+  "name": "Ajax Millenian N",
+  "branch": "Computer Science & Engineering",
+  "year": 4,
+  "cgpa": 7.98,
+  "college": "Mar athanasius college of engineering Kothamangalam",
+  "subjects": [
+    "Operating Systems",
+    "Database Management Systems",
+    "Computer Networks",
+    "Machine Learning"
+  ],
+  "upcoming_exams": [
+    {
+      "subject": "Operating Systems",
+      "date": "2026-10-15"
+    },
+    {
+      "subject": "Database Management Systems",
+      "date": "2026-10-22"
+    }
+  ],
+  "deadlines": [
+    {
+      "subject": "ise",
+      "task": "jhfbiyf",
+      "date": "2026-09-13"
+    }
+  ]
+}
