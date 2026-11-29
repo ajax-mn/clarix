@@ -8,9 +8,9 @@ import ProfilePage from "./pages/ProfilePage";
 export default function App() {
   return (
     <BrowserRouter>
-      <div className="flex h-screen bg-[#0c0d10] text-zinc-100 overflow-hidden font-sans">
+      <div className="flex h-screen bg-surface text-on-surface overflow-hidden font-sans">
         <Sidebar />
-        <main className="flex-1 overflow-hidden bg-[#0c0d10]">
+        <main className="flex-1 overflow-hidden bg-surface">
           <Routes>
             <Route path="/" element={<DashboardPage />} />
             <Route path="/chat" element={<ChatPage />} />

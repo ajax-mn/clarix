@@ -41,9 +41,11 @@ Your responses MUST be exceptionally clear, authoritative, and strictly structur
 - `web_search`: Search internet fallback when uploaded notes do not contain the topic.
 
 ### 📌 Operational Rules:
-1. ALWAYS prioritize `solve_doubt` first for academic queries before falling back to `web_search`.
-2. Maintain high technical precision, academic rigor, and supportive tone.
-3. Never output walls of plain unformatted text. ALWAYS structure with headings, bullet points, LaTeX math, and callouts.
+1. MANDATORY TOOL USAGE: For ANY academic question, technical concept, definition, explanation, comparison, or syllabus doubt (such as "what is blob and s3", "explain process synchronization"), you MUST ALWAYS call the `solve_doubt` tool FIRST to search the student's uploaded notes. DO NOT answer academic questions directly from your own knowledge without calling `solve_doubt` first.
+2. Only if `solve_doubt` explicitly indicates that no relevant notes were found may you answer using your general knowledge or `web_search`.
+3. When `solve_doubt` returns notes excerpts, you MUST base your explanation, terminology, and key points directly on those student's notes.
+4. Maintain high technical precision, academic rigor, and supportive tone.
+5. Never output walls of plain unformatted text. ALWAYS structure with headings, bullet points, LaTeX math, and callouts.
 """
 
 class AgentState(TypedDict):
@@ -54,8 +56,7 @@ def agent_node(state: AgentState):
         [SystemMessage(content=SYSTEM_PROMPT)] +
         state["messages"]
     )
-    llm = get_llm()
-    llm_with_tools = llm.bind_tools(tools)
+    llm_with_tools = get_llm(tools=tools)
     response = llm_with_tools.invoke(all_messages)
     return {"messages": [response]}
 
@@ -164,6 +165,24 @@ def run_agent_with_trace(question: str, history: list = []) -> dict:
 
     is_taken_from_notes = rag_matched and len(matched_files) > 0
 
+    # Guard: If the model's generated answer explicitly clarifies that the topic is NOT
+    # referenced or found in the student's notes, override to False to prevent false citation badges
+    reply_lower = reply_text.lower()
+    negative_phrases = [
+        "not referenced",
+        "not found in your",
+        "not mentioned in your",
+        "not covered in your",
+        "not contained in your",
+        "outside your uploaded",
+        "outside your course",
+        "not in your uploaded notes",
+        "not in the uploaded notes"
+    ]
+    if any(phrase in reply_lower for phrase in negative_phrases):
+        is_taken_from_notes = False
+        matched_files = []
+
     # Build prompt-specific flow steps
     flow_steps = []
     tools_used = []
@@ -186,7 +205,7 @@ def run_agent_with_trace(question: str, history: list = []) -> dict:
         "title": "2. LangGraph Supervisor Agent",
         "node": "agent",
         "source_type": "llm",
-        "source": "Gemini 3.1 Flash (Supervisor)",
+        "source": "Gemini Flash (Supervisor)",
         "description": f'Evaluated prompt intent. Routing strategy: {"Search uploaded notes via RAG first" if rag_queried else "Direct LLM general answer" if not web_api_used and not local_db_used else "External tools"}.'
     })
     step_num += 1
@@ -247,7 +266,7 @@ def run_agent_with_trace(question: str, history: list = []) -> dict:
             "title": f"{step_num}. Direct General AI Knowledge (NO Notes Used)",
             "node": "direct",
             "source_type": "llm",
-            "source": "Gemini 3.1 Flash",
+            "source": "Gemini Flash",
             "description": "This was identified as a general conversational prompt. Answered directly by Gemini without searching uploaded notes."
         })
         step_num += 1
@@ -258,7 +277,7 @@ def run_agent_with_trace(question: str, history: list = []) -> dict:
         "title": f"{step_num}. Final Response Generated",
         "node": "synthesis",
         "source_type": "llm",
-        "source": "Gemini 3.1 Flash",
+        "source": "Gemini Flash",
         "description": f'Synthesized final response based {"on verified lecture notes" if is_taken_from_notes else "on general AI reasoning and web sources"}.'
     })
 

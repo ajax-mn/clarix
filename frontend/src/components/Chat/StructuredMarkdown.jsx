@@ -15,24 +15,24 @@ function CodeBlock({ language, value }) {
   };
 
   return (
-    <div className="my-4 rounded-xl overflow-hidden border border-zinc-800 bg-[#121318] shadow-lg">
+    <div className="my-4 rounded-xl overflow-hidden border border-surface-container-high bg-surface-container-lowest shadow-lg">
       {/* Code Block Header */}
-      <div className="flex items-center justify-between px-4 py-2 bg-[#181922] border-b border-zinc-800/80 text-xs text-zinc-400 font-mono">
+      <div className="flex items-center justify-between px-4 py-2 bg-surface-container border-b border-surface-container-high text-xs text-on-surface-variant font-mono">
         <div className="flex items-center gap-2">
-          <Code2 size={14} className="text-indigo-400" />
-          <span className="uppercase tracking-wider font-semibold text-zinc-300">
+          <Code2 size={14} className="text-primary" />
+          <span className="uppercase tracking-wider font-semibold text-on-surface">
             {language || "code"}
           </span>
         </div>
         <button
           onClick={handleCopy}
-          className="flex items-center gap-1.5 px-2.5 py-1 rounded-md text-zinc-400 hover:text-zinc-100 hover:bg-zinc-750 bg-zinc-800/60 border border-zinc-700/50 transition-all text-xs font-sans"
+          className="flex items-center gap-1.5 px-2.5 py-1 rounded-md text-on-surface-variant hover:text-on-surface hover:bg-surface-container-highest bg-surface-container-high/80 border border-outline-variant/50 transition-all text-xs font-sans"
           title="Copy code"
         >
           {copied ? (
             <>
-              <Check size={12} className="text-emerald-400" />
-              <span className="text-emerald-400 font-medium">Copied!</span>
+              <Check size={12} className="text-primary" />
+              <span className="text-primary font-medium">Copied!</span>
             </>
           ) : (
             <>
@@ -44,7 +44,7 @@ function CodeBlock({ language, value }) {
       </div>
 
       {/* Code Content */}
-      <div className="p-4 overflow-x-auto text-sm font-mono leading-relaxed text-zinc-200 selection:bg-indigo-900 selection:text-white">
+      <div className="p-4 overflow-x-auto text-sm font-mono leading-relaxed text-on-surface selection:bg-primary-container/30">
         <pre className="!bg-transparent !p-0 !m-0">
           <code>{value}</code>
         </pre>
@@ -98,27 +98,27 @@ function sanitizeContent(raw) {
       const maxCols = Math.max(...tableBuffer.map((r) => r.length));
       if (maxCols >= 2) {
         const header = tableBuffer[0];
-        while (header.length < maxCols) header.push("-");
+        while (header.length < maxCols) header.push("");
         processedLines.push("| " + header.join(" | ") + " |");
         processedLines.push("| " + Array(maxCols).fill("---").join(" | ") + " |");
-        for (let r = 1; r < tableBuffer.length; r++) {
-          const row = tableBuffer[r];
-          while (row.length < maxCols) row.push("-");
+
+        for (let i = 1; i < tableBuffer.length; i++) {
+          const row = tableBuffer[i];
+          while (row.length < maxCols) row.push("");
           processedLines.push("| " + row.join(" | ") + " |");
         }
       } else {
-        tableBuffer.forEach((r) => processedLines.push(r.join(" ")));
+        tableBuffer.forEach((r) => processedLines.push(r.join("\t")));
       }
       tableBuffer = [];
     }
   };
 
-  for (let i = 0; i < lines.length; i++) {
-    const line = lines[i];
-    if (line.includes("\t") && !line.trim().startsWith("|")) {
-      const cells = line.split("\t").map((c) => c.trim()).filter((c) => c.length > 0);
-      if (cells.length >= 2) {
-        tableBuffer.push(cells);
+  for (const line of lines) {
+    if (line.includes("\t")) {
+      const parts = line.split("\t").map((p) => p.trim());
+      if (parts.filter(Boolean).length >= 2) {
+        tableBuffer.push(parts);
         continue;
       }
     }
@@ -126,58 +126,49 @@ function sanitizeContent(raw) {
     processedLines.push(line);
   }
   flushTableBuffer();
-  text = processedLines.join("\n");
 
-  // 2. Ensure Key Takeaway / Exam Tip callouts are converted to blockquotes
-  text = text.replace(/^(\s*)(💡\s*\*\*?[^:\n]+[:\*]+\s*)/gm, "$1> $2");
-
-  return text;
+  return processedLines.join("\n");
 }
 
 export default function StructuredMarkdown({ content }) {
   const cleanContent = sanitizeContent(content);
 
   return (
-    <div className="claude-prose leading-relaxed">
+    <div className="clarix-prose leading-relaxed">
       <ReactMarkdown
         remarkPlugins={[remarkGfm, remarkMath]}
         rehypePlugins={[rehypeKatex]}
         components={{
           // Headers
           h1: ({ children }) => (
-            <h1 className="text-xl font-bold text-zinc-100 mt-6 mb-3 pb-1 border-b border-zinc-800/70 font-display flex items-center gap-2">
+            <h1 className="text-xl font-bold text-on-surface mt-6 mb-3 pb-1 border-b border-surface-container-high font-display flex items-center gap-2">
               {children}
             </h1>
           ),
           h2: ({ children }) => (
-            <h2 className="text-lg font-semibold text-zinc-100 mt-5 mb-2.5 font-display flex items-center gap-2">
+            <h2 className="text-lg font-semibold text-on-surface mt-5 mb-2.5 font-display flex items-center gap-2">
               {children}
             </h2>
           ),
           h3: ({ children }) => (
-            <h3 className="text-base font-semibold text-zinc-200 mt-4 mb-2 font-display">
+            <h3 className="text-base font-semibold text-on-surface mt-4 mb-2 font-display">
               {children}
             </h3>
-          ),
-          h4: ({ children }) => (
-            <h4 className="text-sm font-semibold text-zinc-300 mt-3 mb-1 font-display">
-              {children}
-            </h4>
           ),
 
           // Paragraphs & Lists
           p: ({ children }) => (
-            <p className="mb-3 text-zinc-300 leading-relaxed last:mb-0 text-[14.5px]">
+            <p className="my-2.5 leading-relaxed text-on-surface/90 text-[14.5px]">
               {children}
             </p>
           ),
           ul: ({ children }) => (
-            <ul className="space-y-1.5 my-3 pl-5 list-disc marker:text-indigo-400 text-zinc-300 text-[14.5px]">
+            <ul className="space-y-1.5 my-3 pl-5 list-disc marker:text-primary text-on-surface/90 text-[14.5px]">
               {children}
             </ul>
           ),
           ol: ({ children }) => (
-            <ol className="space-y-1.5 my-3 pl-5 list-decimal marker:text-indigo-400 marker:font-semibold text-zinc-300 text-[14.5px]">
+            <ol className="space-y-1.5 my-3 pl-5 list-decimal marker:text-primary marker:font-semibold text-on-surface/90 text-[14.5px]">
               {children}
             </ol>
           ),
@@ -199,7 +190,7 @@ export default function StructuredMarkdown({ content }) {
             }
             return (
               <code
-                className="px-1.5 py-0.5 mx-0.5 rounded bg-zinc-800 text-indigo-300 font-mono text-[13px] border border-zinc-700/50"
+                className="px-1.5 py-0.5 mx-0.5 rounded bg-surface-container-high text-primary font-mono text-[13px] border border-outline-variant/50"
                 {...props}
               >
                 {children}
@@ -209,8 +200,8 @@ export default function StructuredMarkdown({ content }) {
 
           // Blockquotes (Callouts)
           blockquote: ({ children }) => (
-            <div className="my-4 rounded-xl border-l-4 border-indigo-500 bg-indigo-950/20 p-4 text-zinc-200 border border-zinc-800/80 shadow-sm">
-              <div className="text-[14px] leading-relaxed italic text-zinc-200">
+            <div className="my-4 rounded-xl border-l-4 border-primary bg-primary/10 p-4 text-on-surface border border-surface-container-high shadow-sm">
+              <div className="text-[14px] leading-relaxed italic text-on-surface">
                 {children}
               </div>
             </div>
@@ -218,45 +209,45 @@ export default function StructuredMarkdown({ content }) {
 
           // Tables
           table: ({ children }) => (
-            <div className="my-4 overflow-x-auto rounded-xl border border-zinc-800 bg-[#13141b] shadow-md">
-              <table className="w-full text-left text-sm text-zinc-300 border-collapse">
+            <div className="my-4 overflow-x-auto rounded-xl border border-surface-container-high bg-surface-container-lowest shadow-md">
+              <table className="w-full text-left text-sm text-on-surface border-collapse">
                 {children}
               </table>
             </div>
           ),
           thead: ({ children }) => (
-            <thead className="bg-[#1b1c26] text-xs uppercase font-semibold text-zinc-200 border-b border-zinc-800">
+            <thead className="bg-surface-container text-xs uppercase font-semibold text-on-surface-variant border-b border-surface-container-high">
               {children}
             </thead>
           ),
           tbody: ({ children }) => (
-            <tbody className="divide-y divide-zinc-800/60 font-normal">
+            <tbody className="divide-y divide-surface-container-high/60 font-normal">
               {children}
             </tbody>
           ),
           tr: ({ children }) => (
-            <tr className="hover:bg-zinc-800/40 transition-colors">
+            <tr className="hover:bg-surface-container/50 transition-colors">
               {children}
             </tr>
           ),
           th: ({ children }) => (
-            <th className="px-4 py-3 font-medium tracking-wider text-zinc-200">
+            <th className="px-4 py-3 font-medium tracking-wider text-on-surface">
               {children}
             </th>
           ),
           td: ({ children }) => (
-            <td className="px-4 py-2.5 text-zinc-300 align-top">
+            <td className="px-4 py-2.5 text-on-surface/90 align-top">
               {children}
             </td>
           ),
 
           // Strong & Emphasis
           strong: ({ children }) => (
-            <strong className="font-semibold text-zinc-100">
+            <strong className="font-semibold text-on-surface">
               {children}
             </strong>
           ),
-          hr: () => <hr className="my-6 border-zinc-800" />,
+          hr: () => <hr className="my-6 border-surface-container-high" />,
         }}
       >
         {cleanContent}

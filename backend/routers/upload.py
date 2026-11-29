@@ -1,6 +1,7 @@
-from fastapi import APIRouter, UploadFile, File, Form, BackgroundTasks
+from fastapi import APIRouter, UploadFile, File, Form, BackgroundTasks, HTTPException
 from pathlib import Path
 import shutil
+import asyncio
 from ingest import ingest_single_file
 
 router = APIRouter()
@@ -14,7 +15,6 @@ UPLOAD_DIRS = {
 
 @router.post("/upload")
 async def upload_file(
-    background_tasks: BackgroundTasks,
     file: UploadFile = File(...),
     category: str   = Form(...)
 ):
@@ -25,13 +25,18 @@ async def upload_file(
     with open(file_path, "wb") as f:
         shutil.copyfileobj(file.file, f)
 
-    # Automatically index document into ChromaDB in background
-    background_tasks.add_task(ingest_single_file, file_path, category)
+    # Index document synchronously so ChromaDB has embeddings immediately ready for chat
+    try:
+        num_chunks = await asyncio.to_thread(ingest_single_file, file_path, category)
+    except Exception as e:
+        print(f"Indexing error for {file.filename}: {e}")
+        num_chunks = 0
 
     return {
-        "message":  f"{file.filename} uploaded successfully",
+        "message":  f"{file.filename} uploaded and indexed successfully ({num_chunks} chunks)",
         "category": category,
-        "status":   "indexed"
+        "chunks":   num_chunks,
+        "status":   "indexed" if num_chunks > 0 else "saved_unindexed"
     }
 
 @router.get("/files")
@@ -47,3 +52,14 @@ def list_files():
                     "size":     f"{f.stat().st_size // 1024} KB"
                 })
     return files
+
+@router.delete("/files/{category}/{filename}")
+def delete_file(category: str, filename: str):
+    folder = UPLOAD_DIRS.get(category)
+    if not folder:
+        raise HTTPException(status_code=400, detail="Invalid category")
+    file_path = Path(folder) / filename
+    if file_path.exists():
+        file_path.unlink()
+        return {"message": f"{filename} deleted successfully"}
+    raise HTTPException(status_code=404, detail="File not found")

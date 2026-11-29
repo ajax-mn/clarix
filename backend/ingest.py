@@ -146,6 +146,11 @@ def ingest_single_file(file_path: Path, category: str = "notes"):
     )
     vectorstore.add_documents(docs)
     print(f"[SUCCESS] Added {len(docs)} chunks from '{file_path.name}' to ChromaDB!")
+    try:
+        from agent.tools import invalidate_vectorstore_cache
+        invalidate_vectorstore_cache()
+    except Exception:
+        pass
     return len(docs)
 
 if __name__ == "__main__":

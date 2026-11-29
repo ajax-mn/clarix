@@ -4,6 +4,7 @@ from langchain_google_genai import (
     GoogleGenerativeAIEmbeddings,
     ChatGoogleGenerativeAI
 )
+from langchain_groq import ChatGroq
 from langchain_community.tools.tavily_search import TavilySearchResults
 from dotenv import load_dotenv
 import json, os
@@ -14,40 +15,131 @@ load_dotenv()
 DATA_DIR = Path(__file__).resolve().parent.parent / "data"
 VECTORSTORE_DIR = Path(__file__).resolve().parent.parent / "vectorstore"
 
+_cached_embeddings = None
+_cached_vectorstore = None
+
 def get_google_api_key():
     return os.getenv("GOOGLE_API_KEY") or os.getenv("GEMINI_API_KEY") or "MISSING_API_KEY"
 
-def get_embeddings():
-    api_key = get_google_api_key()
-    return GoogleGenerativeAIEmbeddings(
-        model="models/gemini-embedding-001",
-        google_api_key=api_key
-    )
+def get_groq_api_key():
+    key = os.getenv("GROQ_API_KEY", "").strip()
+    return key if key and not key.startswith("your_") else None
 
-def get_llm():
-    api_key = get_google_api_key()
-    return ChatGoogleGenerativeAI(
-        model="gemini-3.1-flash-lite",
-        google_api_key=api_key
-    )
+def get_embeddings():
+    global _cached_embeddings
+    if _cached_embeddings is None:
+        api_key = get_google_api_key()
+        _cached_embeddings = GoogleGenerativeAIEmbeddings(
+            model="models/gemini-embedding-001",
+            google_api_key=api_key
+        )
+    return _cached_embeddings
 
 def get_vectorstore():
+    global _cached_vectorstore
+    if _cached_vectorstore is not None:
+        return _cached_vectorstore
     try:
         if not VECTORSTORE_DIR.exists():
             return None
         embeddings = get_embeddings()
-        return Chroma(
+        _cached_vectorstore = Chroma(
             persist_directory=str(VECTORSTORE_DIR),
             embedding_function=embeddings
         )
+        return _cached_vectorstore
     except Exception as e:
         print(f"Warning: Vectorstore unavailable: {e}")
         return None
 
-def search_notes_with_threshold(query: str, threshold: float = 0.75, k: int = 4):
+def invalidate_vectorstore_cache():
+    global _cached_vectorstore
+    _cached_vectorstore = None
+
+def get_llm(tools=None):
+    api_key = get_google_api_key()
+    groq_key = get_groq_api_key()
+
+    # 1. Primary Model: Fast, ultra-low-latency Gemini Flash
+    primary = ChatGoogleGenerativeAI(
+        model="gemini-flash-lite-latest",
+        google_api_key=api_key,
+        max_retries=1
+    )
+
+    fallbacks = []
+
+    # 2. First Fallback: Gemini Flash Latest
+    fallbacks.append(
+        ChatGoogleGenerativeAI(
+            model="gemini-flash-latest",
+            google_api_key=api_key,
+            max_retries=1
+        )
+    )
+
+    # 3. Second Fallback: Groq LPU (Llama 3.3 70B) or Gemini 3.1 Flash Lite
+    if groq_key:
+        fallbacks.append(
+            ChatGroq(
+                model_name="llama-3.3-70b-versatile",
+                groq_api_key=groq_key,
+                max_retries=1
+            )
+        )
+    else:
+        fallbacks.append(
+            ChatGoogleGenerativeAI(
+                model="gemini-3.1-flash-lite",
+                google_api_key=api_key,
+                max_retries=1
+            )
+        )
+
+    if tools:
+        primary_bound = primary.bind_tools(tools)
+        fallbacks_bound = [fb.bind_tools(tools) for fb in fallbacks]
+        return primary_bound.with_fallbacks(fallbacks_bound)
+
+    return primary.with_fallbacks(fallbacks)
+
+import re
+
+STOPWORDS = {
+    "what", "is", "a", "an", "the", "and", "or", "of", "in", "for", "on", "with",
+    "at", "by", "from", "to", "how", "why", "when", "where", "can", "you", "explain",
+    "define", "describe", "discuss", "give", "brief", "about", "does", "do", "me", "my",
+    "are", "was", "were", "been", "being", "have", "has", "had", "will", "would", "should"
+}
+
+def has_lexical_overlap(query: str, text: str) -> bool:
     """
-    Searches the ChromaDB vectorstore and filters out irrelevant results
-    where cosine distance > threshold (e.g. > 0.75).
+    Checks if at least one substantive keyword from the query actually exists
+    in the retrieved chunk text. Prevents false positive vector neighbors
+    (e.g. 'parasite' matching 'para-virtualization').
+    """
+    words = re.findall(r'\b[a-zA-Z]{3,}\b', query.lower())
+    content_words = set(words) - STOPWORDS
+    if not content_words:
+        return True
+    
+    text_lower = text.lower()
+    for word in content_words:
+        # 1. Exact word boundary match
+        if re.search(r'\b' + re.escape(word) + r'\b', text_lower):
+            return True
+        # 2. Stem/plural check (e.g. process/processes, thread/threads)
+        if len(word) > 4:
+            stem = word[:-1] if word.endswith('s') else word
+            if stem in text_lower:
+                return True
+    return False
+
+def search_notes_with_threshold(query: str, threshold: float = 0.65, k: int = 4):
+    """
+    Searches the ChromaDB vectorstore and filters out irrelevant results:
+    1. Cosine distance must be <= threshold (0.65 for Gemini embeddings).
+    2. Document chunk must have lexical/keyword overlap with the query.
     Returns only truly relevant document chunks.
     """
     vs = get_vectorstore()
@@ -57,7 +149,7 @@ def search_notes_with_threshold(query: str, threshold: float = 0.75, k: int = 4)
         results_with_score = vs.similarity_search_with_score(query, k=k)
         valid_docs = [
             doc for doc, score in results_with_score
-            if score <= threshold
+            if score <= threshold and has_lexical_overlap(query, doc.page_content)
         ]
         return valid_docs
     except Exception as e:
@@ -103,14 +195,14 @@ def solve_doubt(query: str) -> str:
     global RUN_TRACE
     RUN_TRACE["rag_queried"] = True
 
-    # Use strict similarity threshold (distance <= 0.75) to verify if query is in notes
-    docs = search_notes_with_threshold(query, threshold=0.75, k=4)
+    # Use strict similarity threshold (distance <= 0.65) + keyword validation
+    docs = search_notes_with_threshold(query, threshold=0.65, k=4)
 
     if not docs:
         RUN_TRACE["rag_matched"] = False
         RUN_TRACE["matched_files"] = []
         RUN_TRACE["chunk_count"] = 0
-        RUN_TRACE["details"] = "Searched uploaded notes, but this topic was NOT found in your documents (similarity distance > 0.75)."
+        RUN_TRACE["details"] = "Searched uploaded notes, but this topic was NOT found in your documents (relevance threshold <= 0.65 with keyword overlap)."
         return (
             "NO_RELEVANT_NOTES_FOUND: The student's uploaded notes do not contain information about this topic. "
             "Please answer the question clearly using your general academic AI knowledge or web_search, "
@@ -135,24 +227,11 @@ def solve_doubt(query: str) -> str:
         for d in docs
     ])
 
-    prompt = f"""
-    You are Clarix, an expert academic tutor.
-    Answer the student's question based strictly on the verified lecture notes below.
-    Format your response in a clear, highly structured Claude AI style:
-    - ### 📌 Overview / Concept
-    - ### ⚙️ Step-by-Step Breakdown (with bold key points and bullet lists)
-    - ### 📊 Comparison Table or Mathematical Formula (if applicable)
-    - > 💡 **Exam Tip / Key Takeaway** (highlighting common mistakes or key formulas)
-
-    Student's Notes:
-    {context}
-
-    Question: {query}
-
-    Answer:
-    """
-    llm = get_llm()
-    return llm.invoke(prompt).content
+    return (
+        f"Verified excerpts from student's uploaded notes ({', '.join(files)}):\n\n"
+        f"{context}\n\n"
+        f"Instructions: Base your answer strictly on these verified excerpts. Answer the question: {query}"
+    )
 
 
 # ─── TOOL 2 — Create Study Plan ──────────────────────────────────
@@ -168,8 +247,8 @@ def create_study_plan(details: str) -> str:
     global RUN_TRACE
     RUN_TRACE["rag_queried"] = True
 
-    syllabus_docs = search_notes_with_threshold(f"syllabus units topics {details}", threshold=0.75, k=4)
-    qpaper_docs = search_notes_with_threshold(f"important questions {details}", threshold=0.75, k=4)
+    syllabus_docs = search_notes_with_threshold(f"syllabus units topics {details}", threshold=0.65, k=4)
+    qpaper_docs = search_notes_with_threshold(f"important questions {details}", threshold=0.65, k=4)
 
     all_found = syllabus_docs + qpaper_docs
     files = list(set([
@@ -191,27 +270,12 @@ def create_study_plan(details: str) -> str:
     syllabus_ctx = "\n".join([d.page_content for d in syllabus_docs]) if syllabus_docs else "Standard curriculum topics."
     qpaper_ctx = "\n".join([d.page_content for d in qpaper_docs]) if qpaper_docs else "Standard university pattern."
 
-    prompt = f"""
-    Create a structured, high-yield day-by-day study plan for an engineering student.
-
-    Exam Details: {details}
-
-    Syllabus Content:
-    {syllabus_ctx}
-
-    Previous Question Patterns:
-    {qpaper_ctx}
-
-    Structure the plan cleanly:
-    1. **Study Strategy Overview** (Core focus areas, weightage priority)
-    2. **Day-wise Schedule Table**:
-       | Day | Focus Module / Topics | Priority / Weightage | Target Hours | Key Output |
-       |---|---|---|---|---|
-    3. **High-Yield Revision Checklist**
-    4. > 💡 **Exam Day Advice & Strategy**
-    """
-    llm = get_llm()
-    return llm.invoke(prompt).content
+    return (
+        f"Exam Details: {details}\n\n"
+        f"Syllabus Content:\n{syllabus_ctx}\n\n"
+        f"Previous Question Patterns:\n{qpaper_ctx}\n\n"
+        f"Instructions: Create a structured day-by-day study timetable table, priority weightage, high-yield revision checklist, and exam day advice."
+    )
 
 
 # ─── TOOL 3 — Generate Exam Questions ────────────────────────────
@@ -250,29 +314,12 @@ def generate_exam_questions(topic: str) -> str:
     notes_ctx = "\n".join([d.page_content for d in notes_docs]) if notes_docs else "Key concepts and principles."
     qpaper_ctx = "\n".join([d.page_content for d in qpaper_docs]) if qpaper_docs else "Standard exam format."
 
-    prompt = f"""
-    Generate university exam-style practice questions on: {topic}
-
-    Based on Notes:
-    {notes_ctx}
-
-    And Previous Exam Patterns:
-    {qpaper_ctx}
-
-    Structure as follows:
-    ### 📝 Section A: Short Answer Questions (2–3 Marks)
-    (Provide 2 concise concept-testing questions with brief model hints)
-
-    ### 📑 Section B: Long Analytical Questions (8–10 Marks)
-    (Provide 2 in-depth theoretical / architecture / workflow questions)
-
-    ### 🔢 Section C: Numerical / Problem-Solving Question (if applicable)
-    (Provide 1 practical problem scenario with step-by-step resolution outline)
-
-    > 💡 **University Scoring Tip:** Highlight what examiners look for to award full marks.
-    """
-    llm = get_llm()
-    return llm.invoke(prompt).content
+    return (
+        f"Target Topic: {topic}\n\n"
+        f"Notes Excerpts:\n{notes_ctx}\n\n"
+        f"Previous Exam Patterns:\n{qpaper_ctx}\n\n"
+        f"Instructions: Generate university exam-style questions with Section A (Short 2-3 Marks), Section B (Long 8-10 Marks), Section C (Numerical / Problem-Solving), and a scoring tip."
+    )
 
 
 # ─── TOOL 4 — Check Deadlines ────────────────────────────────────

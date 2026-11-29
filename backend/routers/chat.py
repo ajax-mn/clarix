@@ -1,6 +1,7 @@
 from fastapi import APIRouter
 from pydantic import BaseModel
 from typing import List, Dict, Any, Optional
+import asyncio
 from agent.graph import run_agent_with_trace
 
 router = APIRouter(tags=["chat"])
@@ -24,7 +25,8 @@ class ChatResponse(BaseModel):
 @router.post("/chat", response_model=ChatResponse)
 async def chat(request: ChatRequest):
     try:
-        res = run_agent_with_trace(
+        res = await asyncio.to_thread(
+            run_agent_with_trace,
             question=request.message,
             history=request.history
         )

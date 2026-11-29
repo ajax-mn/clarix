@@ -15,6 +15,7 @@ export const uploadFile = (file, category) => {
 };
 
 export const getFiles = () => API.get("/files");
+export const deleteFile = (category, filename) => API.delete(`/files/${category}/${encodeURIComponent(filename)}`);
 export const getProfile = () => API.get("/profile");
 export const saveProfile = (data) => API.post("/profile", data);
 export const getDashboard = () => API.get("/dashboard");
