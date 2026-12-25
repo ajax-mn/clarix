@@ -13,10 +13,11 @@ VENV_UVICORN = BACKEND_DIR / "venv" / "Scripts" / "uvicorn.exe"
 
 def run_backend():
     print("Starting FastAPI Backend on http://localhost:8000...")
-    if VENV_UVICORN.exists():
-        subprocess.run([str(VENV_UVICORN), "main:app", "--reload", "--port", "8000"], cwd=str(BACKEND_DIR))
-    else:
-        subprocess.run([sys.executable, "-m", "uvicorn", "main:app", "--reload", "--port", "8000"], cwd=str(BACKEND_DIR))
+    python_exe = str(VENV_PYTHON) if VENV_PYTHON.exists() else sys.executable
+    subprocess.run(
+        [python_exe, "-m", "uvicorn", "main:app", "--reload", "--port", "8000"],
+        cwd=str(BACKEND_DIR),
+    )
 
 if __name__ == "__main__":
     run_backend()

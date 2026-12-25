@@ -1,71 +1,71 @@
 import { NavLink, useNavigate } from "react-router-dom";
+import {
+  LayoutDashboard,
+  MessageSquare,
+  Upload,
+  User,
+  Plus,
+  BookOpen,
+} from "lucide-react";
 
 const links = [
-  { to: "/", icon: "space_dashboard", label: "Dashboard" },
-  { to: "/chat", icon: "chat_bubble", label: "Chat" },
-  { to: "/upload", icon: "upload_file", label: "Upload Notes" },
-  { to: "/profile", icon: "person", label: "Profile" },
+  { to: "/", icon: LayoutDashboard, label: "Dashboard" },
+  { to: "/chat", icon: MessageSquare, label: "Chat" },
+  { to: "/upload", icon: Upload, label: "Notes" },
+  { to: "/profile", icon: User, label: "Profile" },
 ];
 
 export default function Sidebar() {
   const navigate = useNavigate();
 
   return (
-    <aside className="w-64 bg-surface-container-low flex flex-col justify-between p-4 shrink-0 select-none shadow-[1px_0_0_rgba(60,73,71,0.4)]">
-      <div className="flex flex-col gap-6">
-        {/* Logo */}
-        <div className="flex items-center gap-2 px-1">
-          <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-primary-container to-secondary flex items-center justify-center shadow-glow-sm">
-            <span className="material-symbols-outlined text-on-primary text-[18px]">psychology</span>
+    <aside className="w-60 bg-zinc-900/70 border-r border-zinc-800 flex flex-col justify-between p-4 shrink-0 select-none">
+      <div className="flex flex-col gap-5">
+        {/* Brand */}
+        <div className="flex items-center gap-2.5 px-2 pt-1">
+          <div className="w-7 h-7 rounded-md bg-teal-600 flex items-center justify-center text-white">
+            <BookOpen size={15} />
           </div>
-          <span className="font-display font-bold text-on-surface tracking-tight text-base">Clarix</span>
-          <span className="px-1.5 py-0.5 rounded bg-primary-container text-on-primary-container text-[10px] font-bold uppercase tracking-wider">AI</span>
+          <span className="font-semibold text-zinc-100 tracking-tight text-base">
+            Clarix
+          </span>
         </div>
 
-        {/* New Chat Button */}
+        {/* New Chat */}
         <button
           onClick={() => navigate("/chat")}
-          className="flex items-center justify-center gap-2 w-full py-2.5 px-4 rounded-xl bg-primary text-on-primary font-semibold text-sm transition-all hover:bg-primary-container hover:text-on-primary-container shadow-[0_0_16px_rgba(79,219,200,0.2)] active:scale-[0.98]"
+          className="flex items-center justify-center gap-2 w-full py-2 px-3 rounded-lg bg-zinc-100 text-zinc-950 hover:bg-white font-medium text-sm transition-colors"
         >
-          <span className="material-symbols-outlined text-[18px]">add</span>
+          <Plus size={16} />
           <span>New Chat</span>
         </button>
 
-        {/* Nav Links */}
+        {/* Navigation */}
         <nav className="flex flex-col gap-1">
-          {links.map(({ to, icon, label }) => (
+          {links.map(({ to, icon: Icon, label }) => (
             <NavLink
               key={to}
               to={to}
               end={to === "/"}
               className={({ isActive }) =>
-                `flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-all ${
+                `flex items-center gap-3 px-3 py-2 rounded-lg text-sm transition-colors ${
                   isActive
-                    ? "bg-surface-container-high text-primary font-semibold"
-                    : "text-on-surface-variant hover:bg-surface-container hover:text-on-surface"
+                    ? "bg-zinc-800 text-zinc-100 font-medium"
+                    : "text-zinc-400 hover:bg-zinc-800/50 hover:text-zinc-200"
                 }`
               }
             >
-              <span className="material-symbols-outlined text-[20px]">{icon}</span>
+              <Icon size={17} />
               <span>{label}</span>
             </NavLink>
           ))}
         </nav>
       </div>
 
-      {/* Footer RAG Status */}
-      <div className="p-3 rounded-lg bg-surface-container flex flex-col gap-1">
-        <div className="flex items-center gap-2">
-          <span className="relative flex h-2 w-2">
-            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-primary opacity-75"></span>
-            <span className="relative inline-flex rounded-full h-2 w-2 bg-primary"></span>
-          </span>
-          <span className="text-primary text-xs font-semibold">Notes & Syllabus RAG</span>
-        </div>
-        <div className="flex items-center justify-between text-on-surface-variant text-xs">
-          <span>Status</span>
-          <span className="text-on-surface font-medium">Connected</span>
-        </div>
+      {/* Minimal Footer */}
+      <div className="px-2 py-2 border-t border-zinc-800/80 text-xs text-zinc-500 flex items-center justify-between">
+        <span>Study Assistant</span>
+        <span className="text-zinc-400">v1.0</span>
       </div>
     </aside>
   );
